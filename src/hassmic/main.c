@@ -2430,6 +2430,10 @@ static void claim(const char *kw, int score, int prio, uint64_t end)   /* captur
 
 static void wake_heard(uint64_t begin, uint64_t end, int simulated)     /* capture thread */
 {
+    /* Stt-fein 04.12.2026 "wake_only": an Echo beside a satellite, to catch the wake words that satellite misses.  It
+     * tells Home Assistant and does nothing else: no claim (a loud one would make the satellite give up), no run */
+    pthread_mutex_lock(&core_lock); int only = settings_on("wake_only"); pthread_mutex_unlock(&core_lock);
+    if (only) { (void)begin; (void)simulated; fprintf(stderr, "wake: heard, wake_only: told, not answered\n"); wake_tell("detected"); return; }
     if (!arb_running()) { trigger(0, end); return; }
     if (arb_due || score_due) return;               /* the same wake word once more while its round runs */
     pthread_mutex_lock(&core_lock);

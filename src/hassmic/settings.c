@@ -80,7 +80,8 @@ static int community;                                   /* off: only official pl
 static int loading;                                     /* settings_load reads state/config (put) */
 static int wake_events;                                 /* off: an event per near miss is HA history most homes never read */
 static int request_text;                                /* off: what people say kept in HA's history is theirs to choose */
-static int ring_live;                                   /* off: thirteen more entities only for those who want them */
+static int ring_live;
+static int wake_only;                                   /* Stt-fein 04.12.2026: on: the wake word is only reported to HA, never answered */                                   /* off: thirteen more entities only for those who want them */
 /* The Echo Show's backlight, as stock's Display settings have it (KnightSettings: "Adaptive brightness" is Android's
  * screen_brightness_mode, its slider screen_brightness or, adaptive, screen_auto_brightness_adj).  Kept here, applied
  * by root's main.sh backlight from state/config.  Off and 47 % (setting 120 of 255) by default: what every Show ran at
@@ -113,7 +114,7 @@ enum id { WAKE_ENGINE, SPEECH_LANG, WAKE_ADAPT, MIC_LEVEL, DENOISE, WAKE_SOUND, 
           WIFI_SENS, LIGHT_SENSOR, BT_PROXY, BT_AUDIO, BT_SPEAKER, BT_OUT_DELAY, BT_OUT_AWAKE, BT_OUT_STAY, DROPIN, DROPIN_ANSWER, CALL_MIC, UPDATES, HTTPS_VERIFY, KIOSK_NET, KIOSK_MIC, KIOSK_CAM, KIOSK_DLNA, SS_UNPAIRED, EQ_BASS, EQ_MID, EQ_TREBLE, SPK_GAIN, DUCK, DUCK_OTHERS, VOLUME, VOL_SPLIT,
           ASSIST_LINK, ASSIST_LEVEL, ASSIST_OFFSET, SOUNDS_LINK, SOUNDS_LEVEL, SOUNDS_OFFSET, TIMER_LINK, TIMER_LEVEL, TIMER_OFFSET,
           CALL_LINK, CALL_LEVEL, CALL_OFFSET,
-          VOL_EVEN, NSET };
+          VOL_EVEN, WAKE_ONLY, NSET };
 
 /* Features ("Features" group, feature = 1): Home Assistant lists their entities only while they are on (proto_esphome.c
  * listed()); everything else here is on the settings page only, except what Home Assistant always shows (wake sound,
@@ -269,6 +270,9 @@ static const struct setting table[NSET] = {
     [VOL_SPLIT]   = { "separate_volumes", "Separate volumes", "Sound", NULL, S_BOOL, 0, 1, 1, 1 },
     /* main.c vol_even: what each volume sounds like, so exported (two Echos of a room at one number sound alike) */
     [VOL_EVEN]    = { "even_volume", "Even volume steps", "Sound", NULL, S_BOOL, 0, 1, 1, 0 },
+    /* Stt-fein 04.12.2026: this Echo only listens for the wake word and tells Home Assistant ("detected" event): no
+     * sound, no run, no arbitration claim (it must never silence the satellites that answer).  Not exported: one Echo's role */
+    [WAKE_ONLY]   = { "wake_only", "Wake word only (no answer)", "Wake word", NULL, S_BOOL, 0, 1, 0, 0 },
     [ASSIST_LINK] = { "assistant_volume_linked", "Voice replies follow the music volume", "Sound", NULL, S_BOOL, 0, 1, 1, 1 },
     [ASSIST_LEVEL] = { "assistant_volume", "Voice replies volume", "Sound", "%", S_INT, 0, 100, 0, 0 },
     [ASSIST_OFFSET] = { "assistant_volume_offset", "Voice replies above the music", "Sound", NULL, S_INT, -VOL_OFFSET_MAX, VOL_OFFSET_MAX, 1, 0 },
@@ -430,6 +434,7 @@ int settings_get(const struct setting *s)
     case WHISPER: return whisper;
     case LIGHT_SENSOR: return light_sensor;
     case WAKE_EVENTS: return wake_events;
+    case WAKE_ONLY: return wake_only;
     case PLUGINS: return plugins;
     case COMMUNITY: return community;
     case REQUEST_TEXT: return request_text;
@@ -514,6 +519,7 @@ static void put(enum id i, int v)
     case WHISPER: whisper = v; core_whisper_enable(v); break;
     case LIGHT_SENSOR: light_sensor = v; break;
     case WAKE_EVENTS: wake_events = v; break;
+    case WAKE_ONLY: wake_only = v; break;
     /* (settings_load only notes these two: main.c told plugin.c and the store already, as this start ends up with
      * them, a preset's included, and settings_preset tells them once more at its end.  Told here, state/config's
      * value went to them in between where a preset says otherwise, and the broker could start or stop what the
